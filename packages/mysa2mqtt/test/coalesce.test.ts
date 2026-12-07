@@ -4,8 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type CommandCallback = (topic: string, message: string) => Promise<void>;
 
-/** The command callback each constructed climate entity was given, in construction order. */
-const climateCommandCallbacks = vi.hoisted((): CommandCallback[] => []);
+interface ClimateState {
+  currentMode: string | undefined;
+  targetTemperature: number | undefined;
+}
+
+/** Each constructed climate entity and the command callback it was given, in construction order. */
+const climates = vi.hoisted((): { state: ClimateState; onCommand: CommandCallback }[] => []);
 
 // The real entities connect to an MQTT broker as soon as they are constructed. These stand-ins only capture the climate
 // entity's command callback, which is the seam Home Assistant commands arrive through.
@@ -21,7 +26,7 @@ vi.mock('mqtt2ha', () => {
       _commandTopics: unknown,
       onCommand: CommandCallback
     ) {
-      climateCommandCallbacks.push(onCommand);
+      climates.push({ state: this, onCommand });
     }
   }
 
@@ -47,11 +52,11 @@ function createThermostat(model = 'BB-V2-0') {
   const device = { Id: DEVICE_ID, Name: 'Living room', Model: model, MinSetpoint: 5, MaxSetpoint: 30 } as DeviceBase;
   const logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as Logger;
 
-  climateCommandCallbacks.length = 0;
+  climates.length = 0;
   const thermostat = new Thermostat(apiClient, device, {} as MqttSettings, logger, undefined, undefined, 'C');
-  const sendCommand = climateCommandCallbacks[0];
+  const { state: climate, onCommand: sendCommand } = climates[0];
 
-  return { thermostat, sendCommand, setDeviceState };
+  return { thermostat, climate, sendCommand, setDeviceState };
 }
 
 describe('Thermostat command coalescing', () => {
@@ -137,15 +142,48 @@ describe('Thermostat command coalescing', () => {
     expect(setDeviceState).toHaveBeenCalledTimes(2);
   });
 
-  it('sends a pending command before a fan mode command', async () => {
+  it('sends an AC setpoint and mode separately, so the setpoint keeps its heating or cooling target', async () => {
     const { sendCommand, setDeviceState } = createThermostat('AC-V1-0');
 
-    await sendCommand('temperature_command_topic', '22.5');
-    await sendCommand('fan_mode_command_topic', 'low');
+    await sendCommand('temperature_command_topic', '19');
+    await sendCommand('mode_command_topic', 'off');
+    await vi.advanceTimersByTimeAsync(COMMAND_COALESCE_WINDOW_MS);
 
     expect(setDeviceState).toHaveBeenCalledTimes(2);
-    expect(setDeviceState).toHaveBeenNthCalledWith(1, DEVICE_ID, 22.5, undefined, undefined);
-    expect(setDeviceState).toHaveBeenNthCalledWith(2, DEVICE_ID, undefined, undefined, 'low');
+    expect(setDeviceState).toHaveBeenNthCalledWith(1, DEVICE_ID, 19, undefined, undefined);
+    expect(setDeviceState).toHaveBeenNthCalledWith(2, DEVICE_ID, undefined, 'off', undefined);
+  });
+
+  it('builds an AC fan mode command from one snapshot of the mode and setpoint', async () => {
+    const { climate, sendCommand, setDeviceState } = createThermostat('AC-V1-0');
+    climate.currentMode = 'heat';
+    climate.targetTemperature = 22;
+    // State published while the setpoint command is in flight, as a REST poll would.
+    setDeviceState.mockImplementationOnce(async () => {
+      climate.currentMode = 'cool';
+      climate.targetTemperature = 19;
+    });
+
+    await sendCommand('temperature_command_topic', '19');
+    await sendCommand('fan_mode_command_topic', 'low');
+
+    expect(setDeviceState).toHaveBeenLastCalledWith(DEVICE_ID, 19, 'cool', 'low');
+  });
+
+  it('drops a coalesced command queued behind one in flight when the thermostat stops', async () => {
+    const { thermostat, sendCommand, setDeviceState } = createThermostat();
+    let finishFirst: () => void = () => {};
+    setDeviceState.mockImplementationOnce(() => new Promise<void>((resolve) => (finishFirst = resolve)));
+
+    await sendCommand('mode_command_topic', 'heat');
+    await vi.advanceTimersByTimeAsync(COMMAND_COALESCE_WINDOW_MS);
+    await sendCommand('temperature_command_topic', '22.5');
+    await vi.advanceTimersByTimeAsync(COMMAND_COALESCE_WINDOW_MS);
+    await thermostat.stop();
+    finishFirst();
+    await vi.advanceTimersByTimeAsync(COMMAND_COALESCE_WINDOW_MS);
+
+    expect(setDeviceState).toHaveBeenCalledTimes(1);
   });
 
   it('drops a pending command when the thermostat stops', async () => {

@@ -101,6 +101,10 @@ const REALTIME_RETRY_MAX_EXPONENT = Math.ceil(Math.log2(REALTIME_RETRY_MAX_DELAY
  * Sent as two device commands that close together, the setpoint can be lost and a baseboard heater left idle; merged
  * into one command carrying both fields, it is applied as a whole. The window starts at the first command and is not
  * extended by later ones, so a command is never delayed by more than this.
+ *
+ * Only heat-only devices coalesce. An AC keeps separate heating and cooling set points, and which one a set point
+ * command updates depends on the mode sent with it, so merging a set point into a mode change could move it to the
+ * other target.
  */
 export const COMMAND_COALESCE_WINDOW_MS = 200;
 
@@ -253,6 +257,9 @@ export class Thermostat {
   private pendingDeviceStateTimer: NodeJS.Timeout | undefined;
   /** Keeps coalesced device commands in order when one is still in flight as the next window closes. */
   private deviceStateFlush: Promise<void> = Promise.resolve();
+  /** Bumped by {@link stop}, so a coalesced command still queued behind one in flight is dropped rather than sent. */
+  private deviceStateGeneration = 0;
+  private readonly coalescesDeviceState: boolean;
   private readonly mqttDevice: DeviceConfiguration;
   private readonly mqttOrigin: OriginConfiguration;
   private readonly mqttClimate: Climate;
@@ -322,6 +329,7 @@ export class Thermostat {
 
     const isAC = mysaDevice.Model.startsWith('AC');
     this.deviceType = isAC ? 'AC' : 'BB';
+    this.coalescesDeviceState = !isAC;
 
     // V2 and in-floor hardware have no current sensor: their status messages carry a duty cycle
     // (in-floor reports a binary `heatStat` relay flag instead) but never a `Current` reading, so
@@ -388,12 +396,12 @@ export class Thermostat {
               : HA_HEAT_ONLY_MODES.includes(messageAsMode)
                 ? messageAsMode
                 : undefined;
-            this.queueDeviceState(undefined, mode);
+            await this.queueDeviceState(undefined, mode);
             break;
           }
 
           case 'power_command_topic':
-            this.queueDeviceState(
+            await this.queueDeviceState(
               undefined,
               message === 'OFF' ? 'off' : message === 'ON' && !isAC ? 'heat' : undefined
             );
@@ -414,7 +422,7 @@ export class Thermostat {
                 temperature = clamp(setC, this.mysaDevice.MinSetpoint ?? 0, this.mysaDevice.MaxSetpoint ?? 100);
               }
 
-              this.queueDeviceState(temperature, undefined);
+              await this.queueDeviceState(temperature, undefined);
             }
             break;
 
@@ -434,7 +442,6 @@ export class Thermostat {
               });
               break;
             }
-            await this.flushPendingDeviceState();
             await this.setDeviceState(this.mqttClimate.targetTemperature, currentMode, messageAsMode);
             break;
           }
@@ -651,6 +658,7 @@ export class Thermostat {
 
   async stop() {
     this.clearPendingDeviceState();
+    this.deviceStateGeneration += 1;
 
     if (!this.isStarted) {
       return;
@@ -776,13 +784,20 @@ export class Thermostat {
    * Holds a mode or setpoint command for {@link COMMAND_COALESCE_WINDOW_MS}, merging it with any other received in the
    * same window, so the device gets one command carrying both. The latest value of each field wins.
    *
-   * Returns without waiting for the window: mqtt2ha's `Climate` runs its command callback one call at a time, so
-   * waiting here would hold back the very command this is waiting for.
+   * Resolves without waiting for the window: mqtt2ha's `Climate` runs its command callback one call at a time, so
+   * waiting here would hold back the very command this is waiting for. A device that does not coalesce (see
+   * {@link COMMAND_COALESCE_WINDOW_MS}) gets the command right away instead.
    *
    * @param setPoint - The requested set point, or undefined to leave it unchanged.
    * @param mode - The requested mode, or undefined to leave it unchanged.
+   * @returns A promise that settles once the command is queued, or sent on a device that does not coalesce.
    */
-  private queueDeviceState(setPoint?: number, mode?: MysaDeviceMode): void {
+  private async queueDeviceState(setPoint?: number, mode?: MysaDeviceMode): Promise<void> {
+    if (!this.coalescesDeviceState) {
+      await this.setDeviceState(setPoint, mode);
+      return;
+    }
+
     if (setPoint === undefined && mode === undefined) {
       return;
     }
@@ -810,7 +825,12 @@ export class Thermostat {
     this.clearPendingDeviceState();
 
     if (pending != null) {
-      this.deviceStateFlush = this.deviceStateFlush.then(() => this.setDeviceState(pending.setPoint, pending.mode));
+      const generation = this.deviceStateGeneration;
+      this.deviceStateFlush = this.deviceStateFlush.then(async () => {
+        if (generation === this.deviceStateGeneration) {
+          await this.setDeviceState(pending.setPoint, pending.mode);
+        }
+      });
     }
 
     return this.deviceStateFlush;
