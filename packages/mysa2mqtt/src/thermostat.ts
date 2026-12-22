@@ -313,6 +313,8 @@ export class Thermostat {
 
   /** True for in-floor heating thermostats (INF-V1-0), the only family with a floor probe. */
   private readonly isInFloor: boolean;
+  /** True when power is computed from the device record's `MaxCurrent`, which then has to be kept current. */
+  public readonly usesMaxCurrent: boolean;
   /**
    * The sensor the device last reported regulating against. Seeded from the device record, so it is known even on
    * accounts whose realtime stream never delivers a status message, then kept current by those messages.
@@ -364,6 +366,7 @@ export class Thermostat {
     this.reportedTrackedSensor = isInFloor ? getDeviceTrackedSensor(mysaDevice) : undefined;
     const needsHeaterWatts = isV2 || isInFloor;
     const canReportPower = !isAC && (!needsHeaterWatts || heaterWatts != null);
+    this.usesMaxCurrent = !isAC && !needsHeaterWatts && heaterWatts != null;
 
     this.mqttClimate = new Climate(
       {

@@ -28,6 +28,7 @@ import { DeviceBase, MysaApiClient, UnauthenticatedError } from 'mysa-js-sdk';
 import { pino } from 'pino';
 import { createHeartbeatRecorder, HeartbeatRecorder } from './heartbeat';
 import { PinoLogger } from './logger';
+import { startMaxCurrentRefresh } from './maxCurrent';
 import { options } from './options';
 import { Thermostat } from './thermostat';
 
@@ -175,6 +176,7 @@ async function main() {
   }
 
   startStatePolling(client, thermostats, recordHeartbeat);
+  startMaxCurrentRefresh(client, thermostats, rootLogger);
 }
 
 /**

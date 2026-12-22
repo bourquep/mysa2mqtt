@@ -164,7 +164,8 @@ take precedence over command-line defaults.
 V1 baseboard thermostats report a current, so their **Current power** sensor works with no extra configuration. That
 current can be a percentage of the maximum current stored in your Mysa account rather than a true measurement, and the
 stored value can be well off. If the reported power looks wrong, set the rated wattage of the heaters as shown below: it
-is then used in place of the stored maximum. The stored value is read at startup, so restart mysa2mqtt if it changes.
+is then used in place of the stored maximum. The stored value can change over time, so mysa2mqtt refreshes it every
+hour.
 
 **V2 thermostats (including V2 Lite) and in-floor thermostats (`INF-V1-0`) have no current sensor.** They only report
 the state of their heating relay — V2 as a fractional duty cycle, in-floor as a binary on/off flag — so power can only
