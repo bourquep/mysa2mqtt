@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 // credential options are absent — which they are under vitest.
 vi.mock('@/options', () => ({ version: '0.0.0-test' }));
 
-const { buildFanModes, parseTemperatureSource, resolveTemperatureSource, TEMPERATURE_SOURCE_LABELS } =
+const { buildFanModes, computeWatts, parseTemperatureSource, resolveTemperatureSource, TEMPERATURE_SOURCE_LABELS } =
   await import('@/thermostat');
 
 /**
@@ -93,6 +93,41 @@ describe('buildFanModes', () => {
     const caps: SupportedCaps = { tempRange: [16, 30], version: '1.2', keys: [3], modes: {} };
 
     expect(buildFanModes(caps)).toEqual(['auto']);
+  });
+});
+
+describe('computeWatts', () => {
+  const V1_DEVICE = { MaxCurrent: '30.211935', Voltage: 240 };
+
+  it('scales the heater rating by the share of MaxCurrent a V1 thermostat reports', () => {
+    expect(computeWatts({ current: 7.55 }, V1_DEVICE, 3500)).toBeCloseTo(875, 0);
+    expect(computeWatts({ current: 30.21 }, V1_DEVICE, 3500)).toBeCloseTo(3500, 0);
+    expect(computeWatts({ current: 0 }, V1_DEVICE, 3500)).toBe(0);
+  });
+
+  it('never exceeds the heater rating', () => {
+    expect(computeWatts({ current: 40 }, V1_DEVICE, 3500)).toBe(3500);
+  });
+
+  it('multiplies voltage by current for a V1 thermostat with no heater rating', () => {
+    expect(computeWatts({ current: 7.55 }, V1_DEVICE, undefined)).toBeCloseTo(1812);
+  });
+
+  it('falls back to voltage times current when MaxCurrent is unusable', () => {
+    for (const MaxCurrent of [undefined, '', '0', 'unknown']) {
+      expect(computeWatts({ current: 5 }, { MaxCurrent, Voltage: 240 }, 3500)).toBe(1200);
+    }
+  });
+
+  it('applies the duty cycle to the heater rating for devices that report no current', () => {
+    expect(computeWatts({ dutyCycle: 0.5 }, V1_DEVICE, 1500)).toBe(750);
+    expect(computeWatts({ dutyCycle: 2 }, V1_DEVICE, 1500)).toBe(1500);
+  });
+
+  it('is undefined when there is nothing to compute from', () => {
+    expect(computeWatts({}, V1_DEVICE, 1500)).toBeUndefined();
+    expect(computeWatts({ dutyCycle: 0.5 }, V1_DEVICE, undefined)).toBeUndefined();
+    expect(computeWatts({ current: 5 }, {}, undefined)).toBeUndefined();
   });
 });
 

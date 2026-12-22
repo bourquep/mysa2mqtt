@@ -205,7 +205,7 @@ export const options = new Command('mysa2mqtt')
   .addOption(
     new Option(
       '--heater-watts <heaterWatts>',
-      'rated wattage of the heaters controlled by each thermostat, as a comma-separated list of <device>=<watts> pairs, where <device> is a device id or name (e.g. "Kitchen=1500,<device-id>=750"). Required for V2 thermostats to report power, as they do not measure current themselves'
+      'rated wattage of the heaters controlled by each thermostat, as a comma-separated list of <device>=<watts> pairs, where <device> is a device id or name (e.g. "Kitchen=1500,<device-id>=750"). Required for V2 and in-floor thermostats to report power, and corrects the power reported by V1 thermostats'
     )
       .env('M2M_HEATER_WATTS')
       .argParser(parseHeaterWatts)
