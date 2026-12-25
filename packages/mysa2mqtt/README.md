@@ -159,6 +159,9 @@ take precedence over command-line defaults.
 | `--heater-watts`         | `M2M_HEATER_WATTS`     | -        | Rated wattage of the heaters controlled by each thermostat, as a comma-separated list of `<device>=<watts>` pairs (see [Power reporting](#power-reporting))                                                                     |
 | `--heartbeat-file`       | `M2M_HEARTBEAT_FILE`   | -        | File touched whenever the Mysa cloud is reached — on real-time messages and on successful REST state polls, throttled to one write per 10 seconds — for external liveness checks (e.g. a container liveness probe on its mtime) |
 
+| `--mysa-home <home>` | `M2M_MYSA_HOME` | - | Filter devices by the `Home` parameter; only devices whose `Home` value
+matches will be started. |
+
 ### Power reporting
 
 V1 baseboard thermostats measure their own current draw, so their **Current power** sensor works with no extra
@@ -226,6 +229,7 @@ M2M_MQTT_USERNAME=mqtt-user
 M2M_MQTT_PASSWORD=mqtt-password
 M2M_LOG_LEVEL=info
 M2M_LOG_FORMAT=pretty
+M2M_MYSA_HOME=my-home
 ```
 
 Then run:
@@ -245,7 +249,8 @@ mysa2mqtt \
   --mysa-username user@example.com \
   --mysa-password your-password \
   --log-level debug \
-  --log-format json
+  --log-format json \
+  --mysa-home my-home
 ```
 
 ### Mixed Configuration
