@@ -76,9 +76,42 @@ async function main() {
   rootLogger.debug('Fetching devices and firmwares...');
   const [devices, firmwares] = await Promise.all([client.getDevices(), client.getDeviceFirmwares()]);
 
+  // Optionally filter devices by Home name early to avoid processing all devices
+  let filteredDevices = devices;
+  if (options.mysaHome) {
+    rootLogger.debug('Fetching homes...');
+    const homes = await client.getHomes();
+
+    // Find the home ID by name
+    let homeId: string | undefined;
+    for (const home of homes.Homes) {
+      if (home.Name === options.mysaHome) {
+        homeId = home.Id;
+        break;
+      }
+    }
+
+    if (!homeId) {
+      rootLogger.warn(
+        `Home name "${options.mysaHome}" not found. Available homes: ${homes.Homes.map((h) => h.Name).join(', ')}`
+      );
+    } else {
+      const filtered: Record<string, DeviceBase> = {};
+      for (const [id, device] of Object.entries(devices.DevicesObj)) {
+        if (device.Home === homeId) {
+          filtered[id] = device;
+        }
+      }
+      filteredDevices = { ...devices, DevicesObj: filtered };
+      rootLogger.debug(
+        `Filtered devices to Home="${options.mysaHome}"; ${Object.keys(filtered).length} device(s) remain.`
+      );
+    }
+  }
+
   rootLogger.debug('Fetching serial numbers...');
   const serialNumbers = new Map<string, string>();
-  for (const [deviceId] of Object.entries(devices.DevicesObj)) {
+  for (const [deviceId] of Object.entries(filteredDevices.DevicesObj)) {
     try {
       const serial = await client.getDeviceSerialNumber(deviceId);
       if (serial) {
@@ -126,7 +159,7 @@ async function main() {
     return undefined;
   }
 
-  const thermostats = Object.entries(devices.DevicesObj).map(
+  const thermostats = Object.entries(filteredDevices.DevicesObj).map(
     ([, device]) =>
       new Thermostat(
         client,
