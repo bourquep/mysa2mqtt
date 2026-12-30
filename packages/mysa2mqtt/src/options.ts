@@ -230,5 +230,8 @@ export const options = new Command('mysa2mqtt')
       .env('M2M_HEARTBEAT_FILE')
       .helpGroup('Configuration')
   )
+  .addOption(
+    new Option('--mysa-home <mysa-home>', 'filter devices by Home parameter').env('M2M_MYSA_HOME').helpGroup('Mysa')
+  )
   .parse()
   .opts();
