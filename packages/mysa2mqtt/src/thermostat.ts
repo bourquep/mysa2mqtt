@@ -233,6 +233,51 @@ export function parseTemperatureSource(message: string): MysaTrackedSensor | und
   );
 }
 
+/**
+ * Computes a thermostat's power draw from its latest status message.
+ *
+ * V1 thermostats report `Current` in steps of 5% of their device record's `MaxCurrent`, which can be far from what the
+ * attached heater draws, so dividing one by the other recovers the duty cycle to apply to the rating.
+ *
+ * @param status - The status message to compute the power draw from.
+ * @param device - The device record, for its line voltage and maximum current.
+ * @param heaterWatts - The rated wattage of the attached heaters, when configured.
+ * @returns The power draw in watts, or undefined when it cannot be determined.
+ */
+export function computeWatts(
+  status: Pick<Status, 'current' | 'dutyCycle'>,
+  device: Pick<DeviceBase, 'MaxCurrent' | 'Voltage'>,
+  heaterWatts: number | undefined
+): number | undefined {
+  if (status.current != null) {
+    const maxCurrent = Number(device.MaxCurrent);
+    if (heaterWatts != null && maxCurrent > 0) {
+      return heaterWatts * clampFraction(status.current / maxCurrent);
+    }
+
+    if (device.Voltage != null) {
+      return device.Voltage * status.current;
+    }
+  }
+
+  if (status.dutyCycle != null && heaterWatts != null) {
+    // Clamping bounds the error should some firmware ever report the duty cycle on a different scale.
+    return heaterWatts * clampFraction(status.dutyCycle);
+  }
+
+  return undefined;
+}
+
+/**
+ * Bounds a value to the 0.0-1.0 range.
+ *
+ * @param value - The value to bound.
+ * @returns The bounded value.
+ */
+function clampFraction(value: number): number {
+  return Math.min(Math.max(value, 0), 1);
+}
+
 export class Thermostat {
   private isStarted = false;
   private realtimeGeneration = 0;
@@ -268,6 +313,8 @@ export class Thermostat {
 
   /** True for in-floor heating thermostats (INF-V1-0), the only family with a floor probe. */
   private readonly isInFloor: boolean;
+  /** True when power is computed from the device record's `MaxCurrent`, which then has to be kept current. */
+  public readonly usesMaxCurrent: boolean;
   /**
    * The sensor the device last reported regulating against. Seeded from the device record, so it is known even on
    * accounts whose realtime stream never delivers a status message, then kept current by those messages.
@@ -319,6 +366,7 @@ export class Thermostat {
     this.reportedTrackedSensor = isInFloor ? getDeviceTrackedSensor(mysaDevice) : undefined;
     const needsHeaterWatts = isV2 || isInFloor;
     const canReportPower = !isAC && (!needsHeaterWatts || heaterWatts != null);
+    this.usesMaxCurrent = !isAC && !needsHeaterWatts && heaterWatts != null;
 
     this.mqttClimate = new Climate(
       {
@@ -838,7 +886,7 @@ export class Thermostat {
     this.mqttClimate.targetTemperature = this.mqttClimate.currentMode !== 'off' ? status.setPoint : undefined;
 
     if (this.mqttPower != null) {
-      const watts = this.computeWatts(status);
+      const watts = computeWatts(status, this.mysaDevice, this.heaterWatts);
       this.logger.debug('Computed power draw', { current: status.current, dutyCycle: status.dutyCycle, watts });
       await this.mqttPower.setState('state_topic', watts != null ? watts.toFixed(2) : 'None');
     }
@@ -909,20 +957,6 @@ export class Thermostat {
         }
         break;
     }
-  }
-
-  private computeWatts(status: Status): number | undefined {
-    if (status.current != null && this.mysaDevice.Voltage != null) {
-      return this.mysaDevice.Voltage * status.current;
-    }
-
-    if (status.dutyCycle != null && this.heaterWatts != null) {
-      // The duty cycle is a 0.0-1.0 fraction of the heating element's rated output. Clamping
-      // bounds the error should some firmware ever report it on a different scale.
-      return this.heaterWatts * Math.min(Math.max(status.dutyCycle, 0), 1);
-    }
-
-    return undefined;
   }
 
   private computeCurrentAction(current?: number, dutyCycle?: number): ClimateAction {
