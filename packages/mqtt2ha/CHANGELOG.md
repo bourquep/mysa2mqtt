@@ -1,5 +1,11 @@
 # mqtt2ha
 
+## 5.1.5
+
+### Patch Changes
+
+- [#333](https://github.com/bourquep/mysa2mqtt/pull/333) [`423a278`](https://github.com/bourquep/mysa2mqtt/commit/423a2781ac0209c4484529bc1a0331e42e080868) Thanks [@dependabot](https://github.com/apps/dependabot)! - chore(deps): Bump mqtt from 5.16.0 to 5.16.1
+
 ## 5.1.4
 
 ### Patch Changes

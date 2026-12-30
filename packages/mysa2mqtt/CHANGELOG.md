@@ -1,5 +1,28 @@
 # mysa2mqtt
 
+## 3.4.0
+
+### Minor Changes
+
+- [#342](https://github.com/bourquep/mysa2mqtt/pull/342) [`7919ec7`](https://github.com/bourquep/mysa2mqtt/commit/7919ec7907aa1a1568d024fedfe13991ceebf082) Thanks [@mhlas7](https://github.com/mhlas7)! - `--heater-watts` (`M2M_HEATER_WATTS`) now also applies to V1 baseboard thermostats. Some report a current based on a wrong maximum stored in the Mysa account, which made their **Current power** sensor read too high or too low. Set the rated wattage of the attached heaters to correct it. V1 thermostats with no configured wattage are unchanged.
+
+### Patch Changes
+
+- [#331](https://github.com/bourquep/mysa2mqtt/pull/331) [`987e61d`](https://github.com/bourquep/mysa2mqtt/commit/987e61daadcd51889c680ff683d18c945be15ca5) Thanks [@dependabot](https://github.com/apps/dependabot)! - chore(deps): Bump pino-pretty from 13.1.3 to 13.2.0
+
+- [#334](https://github.com/bourquep/mysa2mqtt/pull/334) [`59d714c`](https://github.com/bourquep/mysa2mqtt/commit/59d714c20d806edd8dad79b025c3dfd7a38eb233) Thanks [@dependabot](https://github.com/apps/dependabot)! - chore(deps): Bump commander from 15.0.0 to 15.1.0
+
+- [#337](https://github.com/bourquep/mysa2mqtt/pull/337) [`90f5e34`](https://github.com/bourquep/mysa2mqtt/commit/90f5e342e57912cd5521d140f50acbc96383d69a) Thanks [@dependabot](https://github.com/apps/dependabot)! - chore(deps-dev): Bump cross-spawn from 7.0.6 to 7.1.2
+
+- [#343](https://github.com/bourquep/mysa2mqtt/pull/343) [`4717752`](https://github.com/bourquep/mysa2mqtt/commit/47177523d0cf1dcb3c33a1624e59223e2cb36918) Thanks [@dependabot](https://github.com/apps/dependabot)! - chore(deps): Bump axios from 1.21.1 to 1.23.0
+
+- [#344](https://github.com/bourquep/mysa2mqtt/pull/344) [`99b7d9c`](https://github.com/bourquep/mysa2mqtt/commit/99b7d9c0856354e9cae6f86288d75b6817a9a3b9) Thanks [@dependabot](https://github.com/apps/dependabot)! - chore(deps-dev): Bump vite from 8.3.4 to 8.4.6
+
+- [#345](https://github.com/bourquep/mysa2mqtt/pull/345) [`da28a31`](https://github.com/bourquep/mysa2mqtt/commit/da28a3114cd82d48da516de2cb4bde6ce3b0a516) Thanks [@dependabot](https://github.com/apps/dependabot)! - chore(deps): Bump ws from 8.21.3 to 8.23.4
+- Updated dependencies [[`19ae6c7`](https://github.com/bourquep/mysa2mqtt/commit/19ae6c708483d7ddcbca42c88d60bacc6848932b), [`423a278`](https://github.com/bourquep/mysa2mqtt/commit/423a2781ac0209c4484529bc1a0331e42e080868)]:
+  - mysa-js-sdk@3.5.1
+  - mqtt2ha@5.1.5
+
 ## 3.3.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # mysa-js-sdk
 
+## 3.5.1
+
+### Patch Changes
+
+- [#332](https://github.com/bourquep/mysa2mqtt/pull/332) [`19ae6c7`](https://github.com/bourquep/mysa2mqtt/commit/19ae6c708483d7ddcbca42c88d60bacc6848932b) Thanks [@dependabot](https://github.com/apps/dependabot)! - chore(deps): Bump aws-iot-device-sdk-v2 from 1.28.1 to 1.28.2
+
 ## 3.5.0
 
 ### Minor Changes
