@@ -105,13 +105,14 @@ const REALTIME_RETRY_MAX_EXPONENT = Math.ceil(Math.log2(REALTIME_RETRY_MAX_DELAY
  *
  *   - No SupportedCaps at all → expose all modes (we have no data, so be permissive)
  *   - A `mode` was given and that mode enumerates fanSpeeds → expose exactly those speeds
- *   - A `mode` was given but enumerates none → expose the device-wide fanSpeeds, matching what the SDK will send for that
- *       mode; a wider union would accept speeds the SDK then rejects
+ *   - A `mode` was given but enumerates none → expose the device-wide fanSpeeds, matching what the SDK will send for
+ *     that mode; a wider union would accept speeds the SDK then rejects
  *   - SupportedCaps present with fanSpeeds → expose exactly those speeds
- *   - SupportedCaps present, no fanSpeeds, but the FanSpeed key IS in `keys` → the device supports multi-speed control but
- *       doesn't enumerate its speeds (e.g. AC-V1-0 with a configured brand whose generic IR code set omits
- *       `fanSpeeds`). Advertise the canonical AC speeds — the SDK send path drives them via `LegacyFanSpeedSendMap`.
- *   - SupportedCaps present, no fanSpeeds, and no FanSpeed key → genuinely single-speed / Brand=None → expose only 'auto'
+ *   - SupportedCaps present, no fanSpeeds, but the FanSpeed key IS in `keys` → the device supports multi-speed control
+ *     but doesn't enumerate its speeds (e.g. AC-V1-0 with a configured brand whose generic IR code set omits
+ *     `fanSpeeds`). Advertise the canonical AC speeds — the SDK send path drives them via `LegacyFanSpeedSendMap`.
+ *   - SupportedCaps present, no fanSpeeds, and no FanSpeed key → genuinely single-speed / Brand=None → expose only
+ *     'auto'
  */
 export function buildFanModes(supportedCaps: SupportedCaps | undefined, mode?: MysaDeviceMode): MysaFanSpeedMode[] {
   if (!supportedCaps?.modes) {
