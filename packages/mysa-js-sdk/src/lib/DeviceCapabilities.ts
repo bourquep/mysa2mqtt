@@ -141,15 +141,16 @@ export function collectModeFanSpeeds(supportedCaps: SupportedCaps | undefined): 
  *
  * Sources are consulted from most to least specific:
  *
- * 1. The target mode's own `SupportedCaps.modes[md].fanSpeeds`, mapped by value. A device can accept different speeds per
- *    mode — an AC-V1-0 offers all four in heat and cool, but only `auto` in dry — and only this list reflects that.
- * 2. The device-wide `SupportedCaps.fanSpeeds`, zipped positionally with {@link CanonicalFanSpeedOrder}, so that a list of
- *    `1, 2, 4, 6` reads as auto, low, medium and high respectively.
+ * 1. The target mode's own `SupportedCaps.modes[md].fanSpeeds`, mapped by value. A device can accept different speeds
+ *    per mode — an AC-V1-0 offers all four in heat and cool, but only `auto` in dry — and only this list reflects
+ *    that.
+ * 2. The device-wide `SupportedCaps.fanSpeeds`, zipped positionally with {@link CanonicalFanSpeedOrder}, so that a list
+ *    of `1, 2, 4, 6` reads as auto, low, medium and high respectively.
  * 3. The union of every mode's list, mapped by value — for devices that enumerate speeds per mode but publish no
  *    device-wide list, and for callers that did not name a mode.
- * 4. Failing all of those, CodeNum=1117 (AC-V1-X) devices use the {@link CanonicalFanSpeedSendMap} (they use canonical `fn`
- *    values even without enumerating them) and every other device the {@link LegacyFanSpeedSendMap}, preserving backward
- *    compatibility.
+ * 4. Failing all of those, CodeNum=1117 (AC-V1-X) devices use the {@link CanonicalFanSpeedSendMap} (they use canonical
+ *    `fn` values even without enumerating them) and every other device the {@link LegacyFanSpeedSendMap}, preserving
+ *    backward compatibility.
  *
  * @param device - The device to build the mapping for.
  * @param mode - The mode the device will be in, when known. Without it the mapping cannot be mode-specific and falls
