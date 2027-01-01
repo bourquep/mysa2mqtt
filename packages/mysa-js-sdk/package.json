@@ -54,7 +54,7 @@
   "dependencies": {
     "@aws-sdk/client-iot": "3.1150.0",
     "@aws-sdk/credential-providers": "3.1132.0",
-    "amazon-cognito-identity-js": "6.3.20",
+    "amazon-cognito-identity-js": "10.1.0",
     "aws-iot-device-sdk-v2": "1.28.2",
     "dayjs": "1.11.23",
     "lodash": "4.18.1",
