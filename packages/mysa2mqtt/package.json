@@ -61,6 +61,6 @@
     "pino-pretty": "13.2.0"
   },
   "devDependencies": {
-    "@commander-js/extra-typings": "15.0.0"
+    "@commander-js/extra-typings": "15.1.0"
   }
 }
